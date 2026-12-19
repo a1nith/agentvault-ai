@@ -1,0 +1,6 @@
+{
+  "name": "AGENTVAULT AI",
+  "description": "Your coding agents. One shared memory. A persistent shared memory workspace powered by Geniffy and Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
