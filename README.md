@@ -1,79 +1,207 @@
-# AGENTVAULT AI
+# AgentVault AI
 
-> **Your coding agents. One shared memory.**
+> A shared, persistent memory system that helps AI coding agents remember previous decisions, successful solutions, failed fixes and project context across development sessions.
 
-AGENTVAULT AI is a full-stack persistent shared memory workspace for AI coding agents powered by the official **Geniffy TypeScript SDK** and the **Gemini API**. It prevents coding agents from repeating failed solutions, forgetting architectural decisions, or losing context across development sessions.
+**Live demo:** [EDIT: https://your-demo-url.example]  
+**Repository:** [EDIT: https://github.com/your-username/agentvault-ai]  
+**Built for:** BUILDATHON, on and with Geniffy
 
-## Features
+---
 
-- **Project Management & Isolation** — Create, edit, export, and delete projects. Each project is bound to its own isolated Geniffy space (`project_${projectId}`), and the project registry itself persists inside Geniffy (`agentvault_registry`).
-- **Memory Vault** — Save and inspect structured memories across six categories: Successful Fix, Failed Solution, Architectural Decision, Coding Instruction, Project Configuration, and Session Summary. View both saved entries and Geniffy's distilled facts, plus exact verbatim source text (`mem.sources.text`).
-- **Smart Memory Retrieval** — Search inside the active project space using Geniffy `contextFull`, `searchFull`, and optional `ask`. Returns grounded context, source attribution, exact recently saved passages, and explicitly states when no relevant memory exists.
-- **Session Handoff ("Prepare Next Session")** — Retrieves project memories from Geniffy *first*, then generates a structured handoff brief (successful fixes, failed approaches to avoid, decisions, coding instructions, pending tasks) and a copyable prompt for a fresh coding agent.
-- **Grounded AI Assistant** — Retrieves Geniffy context *before* calling Gemini (`gemini-helium` via `@google/genai` Interactions API) and separates facts stored in memory from newly generated suggestions.
-- **Dashboard & Settings** — Real project/entry/fact counts from Geniffy, recent memory activity, live Geniffy monthly usage stats, and server-side integration status without exposing secret keys.
+## Status legend
 
-## Architecture
+| Tag | Meaning |
+|---|---|
+| **[Implemented]** | Working in the submitted build and demonstrated in the screenshots or demo |
+| **[Planned]** | Not built yet; part of the roadmap only |
+
+> Before submitting, change every item you did not finish from **[Implemented]** to **[Planned]**. Do not claim anything you cannot show in the demo.
+
+---
+
+## 1. Problem Statement
+
+AI coding agents such as Cursor and Claude Code are stateless between sessions. Everything an agent learns while debugging, such as which fixes failed, which worked and why a decision was made, disappears when the IDE closes or the developer switches tools.
+
+## 2. Problem Being Solved
+
+A typical day with the problem:
+
+1. A developer is building a web app in Cursor and hits a bug.
+2. The agent tries three different fixes; two fail and one works.
+3. The developer closes the IDE.
+4. The next day they open a different agent, such as Claude Code.
+5. The new agent knows nothing, so it repeats the same two failed fixes and re-asks for project context.
+
+This wastes time and tokens, repeats mistakes and loses design decisions. Developers end up manually re-explaining their project every session.
+
+## 3. Proposed Solution
+
+**AgentVault AI** gives every project its own persistent memory vault, stored through **Geniffy** and shared across agents through **MCP (Model Context Protocol)**.
+
+- When an agent solves a problem, the decision, error, failed attempts and working fix are saved to the project's vault.
+- Before an agent answers or acts, AgentVault retrieves the relevant memories and passes them in as context.
+- Because memory lives in Geniffy and not inside one tool, any MCP-capable agent can read and write the same memory.
+
+## 4. Features
+
+| # | Feature | What it does | Status |
+|---|---|---|---|
+| 1 | **Project Memory** | Separate memory spaces for different projects, so context never leaks between them | [Implemented] |
+| 2 | **Memory Storage** | Save decisions, errors, successful fixes, failed fixes and project context | [Implemented] |
+| 3 | **Smart Retrieval** | Retrieve the memories relevant to the current task before the agent responds | [Implemented] |
+| 4 | **Agent Context** | Inject retrieved memories into the coding agent's prompt/context | [Implemented] |
+| 5 | **Persistent Memory** | Close and reopen the app; saved memories remain accessible | [Implemented] |
+
+**Planned (not part of the current build):**
+
+- [Planned] Memory editing, correction and deletion from the UI
+- [Planned] Automatic capture of memories from agent sessions without manual saving
+- [Planned] Memory ranking by recency and success rate
+- [Planned] Team-shared vaults with access control
+- [Planned] Browser/IDE extension for one-click save
+
+## 5. Technology Stack
+
+> [EDIT: replace with what you actually used]
+
+| Layer | Technology |
+|---|---|
+| Frontend | [EDIT: e.g. React + Vite / Next.js] |
+| Backend | [EDIT: e.g. Node.js + Express] |
+| Memory layer | **Geniffy** (via MCP) |
+| Agent integration | Model Context Protocol (MCP) |
+| Coding environment | Cursor, Claude Code |
+| Hosting | [EDIT: e.g. Vercel / Render] |
+
+## 6. Architecture
 
 ```
-React + Tailwind CSS v4 (Vite)
-        │  /api/*
-        ▼
-Express Server (server.ts)
-   ├── server/geniffy.ts  ──▶ Official `geniffy` SDK (server-side only)
-   │      ├── client.space("agentvault_registry")  -> /projects.json registry
-   │      └── client.space("project_${projectId}") -> isolated project memory
-   └── server/gemini.ts   ──▶ Official `@google/genai` SDK (Interactions API)
-          └── gemini-helium for handoff synthesis & grounded Q&A
+ Cursor / Claude Code  (MCP clients)
+          |
+          |  MCP  ->  https://api.geniffy.com/mcp
+          v
+ +------------------------+        +-------------------------+
+ |   AgentVault AI app    | <----> |   Geniffy memory store  |
+ |  - Project vaults      |        |  - Saved memories       |
+ |  - Retrieve before act |        |  - Search / recall      |
+ |  - Save after act      |        |  - Persistent storage   |
+ +------------------------+        +-------------------------+
 ```
 
-All API keys (`GENIFFY_API_KEY`, `GEMINI_API_KEY`) stay exclusively on the server and are never sent to the browser.
+**Flow**
 
-## Environment Variables
+1. The developer selects or creates a **project vault**.
+2. The agent sends a task or question.
+3. AgentVault **retrieves** relevant memories from Geniffy for that project.
+4. The memories are added to the agent's context and the agent responds.
+5. The outcome (decision, error, fix or failed attempt) is **saved** back to Geniffy under the same project.
+6. A later session, in any tool, repeats step 3 and starts with that history.
 
-Copy `.env.example` or configure these variables in your environment (**Settings > Secrets** in Google AI Studio):
+## 7. Geniffy Integration
+
+AgentVault meets both Geniffy requirements.
+
+### A. Built ON Geniffy (the application uses Geniffy as its memory layer)
+
+| Requirement | How AgentVault satisfies it |
+|---|---|
+| Retrieve existing memories before responding or acting | Smart Retrieval queries Geniffy for the active project before each agent response |
+| Save new memories from real interactions | Decisions, errors and fixes from actual sessions are written to Geniffy |
+| Maintain separate memory spaces | Each project has its own vault; retrieval is scoped to one project |
+| Demonstrate persistence across sessions | Memories survive closing and reopening the app and switching agents |
+
+### B. Built WITH Geniffy (the development environment is connected to Geniffy)
+
+The coding environment used to build this project was connected to Geniffy through MCP.
+
+- **MCP endpoint:** `https://api.geniffy.com/mcp`
+- **Evidence:** see `docs/screenshots/geniffy-mcp-connected.png` [EDIT: add screenshot or link a short video]
+- **Setup used:** [EDIT: e.g. added as a custom connector in Claude / added to `mcp.json` in Cursor]
+
+Example MCP config (adjust to your client and Geniffy's current docs):
+
+```json
+{
+  "mcpServers": {
+    "geniffy": {
+      "url": "https://api.geniffy.com/mcp"
+    }
+  }
+}
+```
+
+Geniffy MCP operations used: [EDIT: confirm against what you actually call, e.g. `remember` to save, `search` to retrieve, `list_memories` to browse a project's memories].
+
+## 8. Installation
+
+```bash
+# 1. Clone
+git clone [EDIT: repo URL]
+cd agentvault-ai
+
+# 2. Install dependencies
+npm install          # [EDIT: or pip install -r requirements.txt]
+
+# 3. Configure environment
+cp .env.example .env
+# fill in the values from section 9
+
+# 4. Run
+npm run dev          # [EDIT: your start command]
+```
+
+Then open `http://localhost:[EDIT: port]`.
+
+**Connect your coding agent to Geniffy**
+
+1. Open your agent's MCP / connector settings (Cursor: MCP settings; Claude: Settings, Connectors).
+2. Add the server URL `https://api.geniffy.com/mcp`.
+3. Complete Geniffy's sign-in or authorization step if prompted.
+4. Confirm the Geniffy tools appear in the agent.
+
+## 9. Environment Variables
+
+> [EDIT: keep only the variables your code really reads]
 
 | Variable | Required | Description |
-| --- | --- | --- |
-| `GENIFFY_API_KEY` | Yes | Geniffy API key used by the official SDK for all persistent memory operations. |
-| `GENIFFY_REGION` | Optional | Account region (`in` or `eu`). Defaults to `in`. |
-| `GEMINI_API_KEY` | Recommended | Gemini API key used server-side for Session Handoff synthesis and the AI Assistant. |
-| `APP_URL` | Optional | Public URL of the deployed application. |
+|---|---|---|
+| `GENIFFY_MCP_URL` | Yes | Geniffy MCP endpoint (`https://api.geniffy.com/mcp`) |
+| `GENIFFY_AUTH_TOKEN` | [EDIT] | Credential for Geniffy, if your integration uses one |
+| `PORT` | No | Local server port |
+| `[EDIT]` | | Any other variable |
 
-## Local Development
+Never commit your real `.env`. Commit only `.env.example` with empty values.
 
-```bash
-npm install
-npm run dev
-```
+## 10. Screenshots
 
-The Express server mounts Vite middleware in development and serves on `http://localhost:3000`.
+| Screenshot | What it shows |
+|---|---|
+| `docs/screenshots/geniffy-mcp-connected.png` | Coding environment connected to Geniffy via MCP |
+| `docs/screenshots/project-vaults.png` | Separate memory spaces per project |
+| `docs/screenshots/save-memory.png` | Saving a decision / fix |
+| `docs/screenshots/retrieval.png` | Memories retrieved before the agent responds |
+| `docs/screenshots/persistence.png` | Memories still present after restart |
 
-## Production Build
+[EDIT: embed with `![Project vaults](docs/screenshots/project-vaults.png)`]
 
-```bash
-npm run build
-npm start
-```
+## 11. Live Demo
 
-## Geniffy Integration Details
+**URL:** [EDIT: https://your-demo-url.example]
 
-All memory operations go through `server/geniffy.ts` using the official `geniffy` package (`^0.9.0`):
+**Suggested demo script (about 2 minutes):**
 
-- **Save memory**: `mem.memories.add({ text, title, saidAt, labels })` followed by optional `mem.sources.wait(source.id)`.
-- **List timeline & facts**: `mem.sources.list({ limit, labels })`, `mem.memories.list({ limit, labels })`, and `mem.sources.text(sourceId)`.
-- **Retrieve context**: `mem.contextFull(query, { withSources: true })`, `mem.searchFull(query)`, and `mem.ask(query)`.
-- **Session handoff**: `mem.briefingFull({ cue })` + `mem.contextFull(...)` + categorized verbatim source text retrieved *before* synthesis.
-- **Project isolation & deletion**: Every read/write targets `client.space("project_" + projectId)`; deleting a project calls `client.forgetSpace("project_" + projectId)`.
-- **Export**: `mem.export()` downloads the full memory space JSON.
+1. Create two projects to show separate vaults.
+2. In Project A, save a bug, two failed fixes and the working fix.
+3. Close and reopen the app to show persistence.
+4. Open a second agent on Project A and show it retrieving the earlier fix.
+5. Switch to Project B and show that A's memories do not appear.
 
-No `localStorage` or mock data is used for project or memory storage. Only the user's UI preference for the last selected project ID is stored locally.
+## 12. Known Limitations
 
-## Verifying Persistence & Isolation
+- [EDIT: be honest here, e.g. "memories are saved manually, not automatically"]
+- [EDIT: e.g. "single user only"]
 
-1. Configure `GENIFFY_API_KEY` in **Settings > Secrets**.
-2. Create **Test Project** under **My Projects**.
-3. Open **Memory Vault**, save a **Successful Fix** describing the blank-screen routing fix.
-4. Open **Search Memories** and query `"What was the solution to the blank screen problem?"` — verify Geniffy returns the saved memory and source title.
-5. Refresh or close and reopen the app, return to **Test Project**, and search again to verify cloud persistence.
-6. Create a second project and run the same search to verify isolated spaces never leak memories across projects.
+## License
+
+[EDIT: MIT or as required by the BUILDATHON]
